@@ -41,7 +41,7 @@ Livraison express 24–48h à 1 500 FCFA, offerte dès 50 000 FCFA d'achat.
 | MONTRE-SPORT-01 | Montre Connectée Sport Noire (Bracelet Perforé) | Noir (Bracelet perforé) | 5000 | 3 | actif | /images/montre-sport.jpg |
 | ECOUTEURS-OWSPRO-01 | Écouteurs Sans Fil OWS PRO (Open-Ear) | Blanc | 3000 | 5 | actif | /images/ecouteurs-owspro.jpg |
 | MONTRE-I10PROMAX-01 | Montre Connectée LAXASFIT i10 Pro Max (2,19") | Noir (Bracelet silicone) | 5000 | 1 | actif | /images/montre-i10promax.jpg |
-| MONTRE-M70MAX-01 | Coffret Montre Connectée JSYES M70 MAX (7 Bracelets) | Coffret complet (7 bracelets) | 6000 | 34 | actif | /images/montre-m70max.jpg |
+| MONTRE-M70MAX-01 | Coffret Montre Connectée JSYES M70 MAX (7 Bracelets) | Coffret complet (7 bracelets) | 6000 | 35 | actif | /images/montre-m70max.jpg |
 
 ## Fiches détaillées
 

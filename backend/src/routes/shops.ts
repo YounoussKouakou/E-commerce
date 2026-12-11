@@ -14,7 +14,7 @@ import {
 import { parseSellerReadme } from '../markdown/parser.js';
 import { buildGitProviderForShop } from '../services/git-provider.js';
 import { syncInboundReadme } from '../services/sync-service.js';
-import { DomainError, refundSubOrder } from '../services/order-service.js';
+import { deleteSubOrder, DomainError, refundSubOrder } from '../services/order-service.js';
 
 const createShopSchema = z
   .object({
@@ -42,10 +42,21 @@ const validateReadmeSchema = z.object({
   markdown: z.string(),
 });
 
-const updateSubOrderSchema = z.object({
-  fulfillmentStatus: z.enum(['PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED']),
-  trackingNumber: z.string().max(120).optional(),
-});
+const updateSubOrderSchema = z
+  .object({
+    fulfillmentStatus: z
+      .enum(['PENDING', 'CONFIRMED', 'PAID', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED'])
+      .optional(),
+    paymentStatus: z.enum(['PENDING', 'PAID', 'CANCELLED', 'REFUNDED']).optional(),
+    trackingNumber: z.string().max(120).optional(),
+  })
+  .refine(
+    (d) =>
+      d.fulfillmentStatus !== undefined ||
+      d.paymentStatus !== undefined ||
+      d.trackingNumber !== undefined,
+    { message: 'Au moins un champ de mise à jour est requis.' }
+  );
 
 const refundSchema = z.object({
   restock: z.boolean().default(true),
@@ -574,19 +585,76 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
       const body = updateSubOrderSchema.parse(req.body);
       const sub = await prisma.subOrder.findFirst({
         where: { id: req.params.subOrderId, shopId: shop.id },
+        include: { order: true },
       });
       if (!sub) {
         return reply.code(404).send({ error: 'SUBORDER_NOT_FOUND', message: 'Sous-commande introuvable.' });
       }
 
-      const updated = await prisma.subOrder.update({
-        where: { id: sub.id },
-        data: {
-          fulfillmentStatus: body.fulfillmentStatus,
-          ...(body.trackingNumber !== undefined ? { trackingNumber: body.trackingNumber } : {}),
-        },
+      const nextPaymentStatus =
+        body.paymentStatus ?? (body.fulfillmentStatus === 'PAID' ? 'PAID' : undefined);
+      const nextFulfillmentStatus =
+        body.fulfillmentStatus ??
+        (body.paymentStatus === 'PAID' && sub.fulfillmentStatus === 'PENDING'
+          ? 'CONFIRMED'
+          : undefined);
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (nextPaymentStatus) {
+          await tx.order.update({
+            where: { id: sub.orderId },
+            data: { status: nextPaymentStatus },
+          });
+        }
+        return tx.subOrder.update({
+          where: { id: sub.id },
+          data: {
+            ...(nextFulfillmentStatus !== undefined
+              ? { fulfillmentStatus: nextFulfillmentStatus }
+              : {}),
+            ...(body.trackingNumber !== undefined ? { trackingNumber: body.trackingNumber } : {}),
+          },
+          include: {
+            items: true,
+            order: {
+              select: {
+                orderNumber: true,
+                status: true,
+                paymentMethod: true,
+                currency: true,
+              },
+            },
+          },
+        });
       });
+
       return reply.send({ subOrder: updated });
+    }
+  );
+
+  // Seller: delete a sub-order (optionally restoring stock in DB + README.md)
+  app.delete<{ Params: { slug: string; subOrderId: string }; Querystring: { restock?: string } }>(
+    '/api/shops/:slug/orders/:subOrderId',
+    async (req, reply) => {
+      const user = await requireVerifiedUser(req, reply, prisma, config);
+      if (!user) return;
+
+      const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
+      if (!shop) return reply.code(404).send({ error: 'SHOP_NOT_FOUND', message: 'Boutique introuvable.' });
+      if (shop.ownerId !== user.sub && user.role !== 'ADMIN') {
+        return reply.code(403).send({ error: 'FORBIDDEN', message: 'Accès refusé.' });
+      }
+
+      const sub = await prisma.subOrder.findFirst({
+        where: { id: req.params.subOrderId, shopId: shop.id },
+      });
+      if (!sub) {
+        return reply.code(404).send({ error: 'SUBORDER_NOT_FOUND', message: 'Sous-commande introuvable.' });
+      }
+
+      const restock = req.query.restock !== 'false';
+      const result = await deleteSubOrder(prisma, config, sub.id, restock);
+      return reply.send(result);
     }
   );
 

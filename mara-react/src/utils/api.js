@@ -115,6 +115,11 @@ export const api = {
       `/api/shops/${encodeURIComponent(slug)}/orders/${encodeURIComponent(subOrderId)}/refund`,
       { method: 'POST', token, body: { restock } }
     ),
+  deleteSubOrder: (token, slug, subOrderId, restock = true) =>
+    request(
+      `/api/shops/${encodeURIComponent(slug)}/orders/${encodeURIComponent(subOrderId)}?restock=${restock ? 'true' : 'false'}`,
+      { method: 'DELETE', token }
+    ),
 
   // Buyer reservations & checkout
   reserveCart: (payload) => request('/api/reservations', { method: 'POST', body: payload }),

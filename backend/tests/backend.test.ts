@@ -264,8 +264,36 @@ test('End-to-end: seller onboarding, concurrent checkout (zero overselling), 3-w
     const commitMsg = buildOutboundCommitMessage('MB-2026-DELTA1', [{ sku: 'MONTRE-01', delta: -2 }]);
     assert.equal(commitMsg, 'chore(stock): commande #MB-2026-DELTA1 (-2 MONTRE-01) [mara-sync]');
 
-    // 5. Refund with automatic restock on MONTRE-LAST -> DB & README.md both return to 1
+    // 5. Admin order workflow: confirm -> mark paid -> mark delivered, then delete with restock
     const winningSubOrderId = successes[0].json().order.subOrders[0].id;
+    const confirmRes = await env.app.inject({
+      method: 'PATCH',
+      url: `/api/shops/${shop.slug}/orders/${winningSubOrderId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { fulfillmentStatus: 'CONFIRMED' },
+    });
+    assert.equal(confirmRes.statusCode, 200);
+    assert.equal(confirmRes.json().subOrder.fulfillmentStatus, 'CONFIRMED');
+
+    const paidRes = await env.app.inject({
+      method: 'PATCH',
+      url: `/api/shops/${shop.slug}/orders/${winningSubOrderId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { paymentStatus: 'PAID' },
+    });
+    assert.equal(paidRes.statusCode, 200);
+    assert.equal(paidRes.json().subOrder.order.status, 'PAID');
+
+    const deliveredRes = await env.app.inject({
+      method: 'PATCH',
+      url: `/api/shops/${shop.slug}/orders/${winningSubOrderId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { fulfillmentStatus: 'DELIVERED' },
+    });
+    assert.equal(deliveredRes.statusCode, 200);
+    assert.equal(deliveredRes.json().subOrder.fulfillmentStatus, 'DELIVERED');
+
+    // Refund with automatic restock on MONTRE-LAST -> DB & README.md both return to 1
     const refundRes = await env.app.inject({
       method: 'POST',
       url: `/api/shops/${shop.slug}/orders/${winningSubOrderId}/refund`,
@@ -278,6 +306,18 @@ test('End-to-end: seller onboarding, concurrent checkout (zero overselling), 3-w
     const readmeAfterRefund = await fs.readFile(env.readmeFile, 'utf8');
     const parsedAfterRefund = await parseSellerReadme(readmeAfterRefund);
     assert.equal(parsedAfterRefund.products.find((p) => p.sku === 'MONTRE-LAST')?.stock, 1);
+
+    // Delete order (already refunded -> stock must stay 1, not double-restocked)
+    const delOrderRes = await env.app.inject({
+      method: 'DELETE',
+      url: `/api/shops/${shop.slug}/orders/${winningSubOrderId}?restock=true`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(delOrderRes.statusCode, 200);
+    assert.equal(delOrderRes.json().deleted, true);
+    assert.equal(delOrderRes.json().restocked, false);
+    const remainingOrders = await env.prisma.subOrder.count({ where: { shopId: shop.id } });
+    assert.equal(remainingOrders, 0);
 
     // 6. GitHub webhook HMAC verification + anti-loop + delivery idempotency
     const webhookBody = JSON.stringify({

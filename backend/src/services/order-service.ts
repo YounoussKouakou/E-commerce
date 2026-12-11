@@ -397,7 +397,7 @@ export async function createCheckoutOrder(
           shippingCents: orderShipping,
           totalCents,
           paymentMethod: input.paymentMethod,
-          status: immediateConfirm ? 'PAID' : 'PENDING',
+          status: 'PENDING',
           subOrders: {
             create: subOrderDefs.map((so) => ({
               shopId: so.shop.id,
@@ -405,7 +405,7 @@ export async function createCheckoutOrder(
               shippingCents: so.shippingCents,
               platformFeeCents: so.platformFeeCents,
               sellerPayoutCents: so.sellerPayoutCents,
-              fulfillmentStatus: immediateConfirm ? 'PAID' : 'PENDING',
+              fulfillmentStatus: 'PENDING',
               items: {
                 create: so.lines.map((l) => ({
                   productId: l.product.id,
@@ -726,4 +726,80 @@ export async function refundSubOrder(
     where: { id: sub.id },
     include: { items: true },
   });
+}
+
+/**
+ * Deletes a SubOrder (and parent Order if it was the last SubOrder).
+ * Optionally restores item stock in DB and syncs the positive delta back to README.md.
+ */
+export async function deleteSubOrder(
+  prisma: PrismaClient,
+  config: AppConfig,
+  subOrderId: string,
+  restock: boolean,
+  providerOverride?: GitProvider
+): Promise<{ deleted: true; orderNumber: string; restocked: boolean }> {
+  const sub = await prisma.subOrder.findUnique({
+    where: { id: subOrderId },
+    include: { items: true, order: true },
+  });
+  if (!sub) {
+    throw new DomainError(404, 'SUBORDER_NOT_FOUND', 'Commande introuvable.');
+  }
+
+  const shouldRestock = restock && sub.fulfillmentStatus !== 'REFUNDED';
+  const deltas = sub.items.map((it) => ({ sku: it.skuSnapshot, delta: +it.quantity }));
+
+  await withStockTransactionLock(async () => {
+    await prisma.$transaction(async (tx) => {
+      if (shouldRestock) {
+        for (const item of sub.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stockAvailable: { increment: item.quantity } },
+          });
+        }
+      }
+
+      // Release any active reservations still tied to this order if deleting
+      const activeRes = await tx.stockReservation.findMany({
+        where: { orderId: sub.orderId, status: 'ACTIVE' },
+      });
+      for (const res of activeRes) {
+        await tx.stockReservation.update({ where: { id: res.id }, data: { status: 'RELEASED' } });
+        const prod = await tx.product.findUnique({ where: { id: res.productId } });
+        if (prod) {
+          await tx.product.update({
+            where: { id: prod.id },
+            data: { stockReserved: Math.max(0, prod.stockReserved - res.quantity) },
+          });
+        }
+      }
+
+      await tx.subOrder.delete({ where: { id: sub.id } });
+
+      const remaining = await tx.subOrder.count({ where: { orderId: sub.orderId } });
+      if (remaining === 0) {
+        await tx.stockReservation.deleteMany({ where: { orderId: sub.orderId } });
+        await tx.order.delete({ where: { id: sub.orderId } });
+      }
+    });
+  });
+
+  if (shouldRestock && deltas.length > 0) {
+    try {
+      await syncOutboundStockToReadme(
+        prisma,
+        config,
+        sub.shopId,
+        sub.order.orderNumber,
+        deltas,
+        providerOverride
+      );
+    } catch {
+      // Logged in SyncLog
+    }
+  }
+
+  return { deleted: true, orderNumber: sub.order.orderNumber, restocked: shouldRestock };
 }

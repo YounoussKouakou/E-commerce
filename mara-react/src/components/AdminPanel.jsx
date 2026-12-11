@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  CreditCard,
   FileCode2,
   KeyRound,
   Loader2,
@@ -13,11 +15,23 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { api } from '../utils/api';
 import { formatPrice } from '../utils/format';
+
+const FULFILLMENT_LABELS = {
+  PENDING: { label: 'En attente', cls: 'bg-amber-50 text-amber-700' },
+  CONFIRMED: { label: 'Confirmée', cls: 'bg-sky-50 text-sky-700' },
+  PAID: { label: 'Confirmée', cls: 'bg-sky-50 text-sky-700' },
+  PREPARING: { label: 'En préparation', cls: 'bg-indigo-50 text-indigo-700' },
+  SHIPPED: { label: 'Expédiée', cls: 'bg-purple-50 text-purple-700' },
+  DELIVERED: { label: 'Livrée', cls: 'bg-emerald-50 text-emerald-700' },
+  CANCELLED: { label: 'Annulée', cls: 'bg-stone-100 text-stone-600' },
+  REFUNDED: { label: 'Remboursée', cls: 'bg-rose-50 text-rose-700' },
+};
 
 export default function AdminPanel() {
   const {
@@ -40,6 +54,10 @@ export default function AdminPanel() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState(null);
+  const [deleteOrderRestock, setDeleteOrderRestock] = useState(true);
+  const [deletingOrder, setDeletingOrder] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState(null);
   const [codeModalOpen, setCodeModalOpen] = useState(false);
   const [savingReadme, setSavingReadme] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -223,27 +241,56 @@ export default function AdminPanel() {
     }
   };
 
-  const handleStatusChange = async (subOrderId, nextStatus) => {
+  const handleOrderUpdate = async (subOrderId, payload, successMessage) => {
     if (!shop) return;
+    setBusyOrderId(subOrderId);
     try {
-      await api.updateSubOrder(authToken, shop.slug, subOrderId, {
-        fulfillmentStatus: nextStatus,
-      });
-      showToast('Statut de commande mis à jour');
+      await api.updateSubOrder(authToken, shop.slug, subOrderId, payload);
+      showToast(successMessage);
       await loadAdminData();
     } catch (err) {
       showToast(err.message || 'Erreur de mise à jour', 'error');
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleConfirmDeleteOrder = async () => {
+    if (!shop || !deleteOrderTarget) return;
+    setDeletingOrder(true);
+    try {
+      const res = await api.deleteSubOrder(
+        authToken,
+        shop.slug,
+        deleteOrderTarget.id,
+        deleteOrderRestock
+      );
+      showToast(
+        res.restocked
+          ? `Commande ${res.orderNumber} supprimée et stock rétabli dans README.md`
+          : `Commande ${res.orderNumber} supprimée`,
+        'info'
+      );
+      setDeleteOrderTarget(null);
+      await Promise.all([loadAdminData(), refreshCatalog()]);
+    } catch (err) {
+      showToast(err.message || 'Erreur lors de la suppression de la commande', 'error');
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
   const handleRefund = async (subOrderId) => {
     if (!shop) return;
+    setBusyOrderId(subOrderId);
     try {
       await api.refundSubOrder(authToken, shop.slug, subOrderId, true);
       showToast('Commande remboursée et stock rétabli dans README.md');
       await Promise.all([loadAdminData(), refreshCatalog()]);
     } catch (err) {
       showToast(err.message || 'Erreur lors du remboursement', 'error');
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
@@ -446,75 +493,160 @@ export default function AdminPanel() {
           </div>
         ) : (
           <div className="space-y-4">
-            {orders.map((sub) => (
-              <div key={sub.id} className="bg-white rounded-2xl border border-stone-200 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100 mb-3">
-                  <div>
-                    <span className="font-mono font-bold text-amber-700 text-sm">
-                      {sub.order.orderNumber}
-                    </span>
-                    <span className="text-xs text-stone-400 ml-2">
-                      {new Date(sub.createdAt).toLocaleString('fr-FR')}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-                      {sub.fulfillmentStatus} • {sub.order.paymentMethod}
-                    </span>
-                    {sub.fulfillmentStatus !== 'REFUNDED' &&
-                      sub.fulfillmentStatus !== 'CANCELLED' && (
-                        <>
-                          <select
-                            value={sub.fulfillmentStatus}
-                            onChange={(e) => handleStatusChange(sub.id, e.target.value)}
-                            className="text-xs border border-stone-200 rounded-lg px-2 py-1 bg-white"
-                          >
-                            <option value="PAID" disabled>
-                              Payée
-                            </option>
-                            <option value="PREPARING">En préparation</option>
-                            <option value="SHIPPED">Expédiée</option>
-                            <option value="DELIVERED">Livrée</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => handleRefund(sub.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Rembourser + Restock</span>
-                          </button>
-                        </>
-                      )}
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-stone-600 mb-3">
-                  <div>
-                    <strong>Client :</strong> {sub.order.buyerName} ({sub.order.buyerPhone})
-                  </div>
-                  <div>
-                    <strong>Livraison :</strong> {sub.order.shippingAddress?.address},{' '}
-                    {sub.order.shippingAddress?.city}
-                  </div>
-                </div>
-                <div className="text-xs text-stone-700 space-y-1 bg-stone-50 rounded-xl p-3 mb-3">
-                  {sub.items.map((it) => (
-                    <div key={it.id} className="flex justify-between">
-                      <span>
-                        {it.quantity}× {it.titleSnapshot}
-                        {it.variantSnapshot ? ` (${it.variantSnapshot})` : ''}
+            {orders.map((sub) => {
+              const statusMeta = FULFILLMENT_LABELS[sub.fulfillmentStatus] || {
+                label: sub.fulfillmentStatus,
+                cls: 'bg-stone-100 text-stone-700',
+              };
+              const isPaid = sub.order.status === 'PAID';
+              const isDelivered = sub.fulfillmentStatus === 'DELIVERED';
+              const isPending = sub.fulfillmentStatus === 'PENDING';
+              const isClosed =
+                sub.fulfillmentStatus === 'REFUNDED' || sub.fulfillmentStatus === 'CANCELLED';
+              const isBusy = busyOrderId === sub.id;
+
+              return (
+                <div key={sub.id} className="bg-white rounded-2xl border border-stone-200 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100 mb-3">
+                    <div>
+                      <span className="font-mono font-bold text-amber-700 text-sm">
+                        {sub.order.orderNumber}
                       </span>
-                      <span className="font-medium">
-                        {formatPrice(it.unitPriceCents * it.quantity, sub.order.currency)}
+                      <span className="text-xs text-stone-400 ml-2">
+                        {new Date(sub.createdAt).toLocaleString('fr-FR')}
                       </span>
                     </div>
-                  ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusMeta.cls}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          isPaid
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-stone-100 text-stone-600'
+                        }`}
+                      >
+                        {isPaid ? 'Payée' : 'Non payée'} • {sub.order.paymentMethod}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-stone-600 mb-3">
+                    <div>
+                      <strong>Client :</strong> {sub.order.buyerName} ({sub.order.buyerPhone})
+                    </div>
+                    <div>
+                      <strong>Livraison :</strong> {sub.order.shippingAddress?.address},{' '}
+                      {sub.order.shippingAddress?.city}
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-stone-700 space-y-1 bg-stone-50 rounded-xl p-3 mb-4">
+                    {sub.items.map((it) => (
+                      <div key={it.id} className="flex justify-between">
+                        <span>
+                          {it.quantity}× {it.titleSnapshot}
+                          {it.variantSnapshot ? ` (${it.variantSnapshot})` : ''}
+                        </span>
+                        <span className="font-medium">
+                          {formatPrice(it.unitPriceCents * it.quantity, sub.order.currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-100">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isClosed && isPending && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleOrderUpdate(
+                              sub.id,
+                              { fulfillmentStatus: 'CONFIRMED' },
+                              `Commande ${sub.order.orderNumber} confirmée`
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-stone-300 text-white text-xs font-semibold transition"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Confirmer</span>
+                        </button>
+                      )}
+
+                      {!isClosed && !isPaid && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleOrderUpdate(
+                              sub.id,
+                              { paymentStatus: 'PAID' },
+                              `Commande ${sub.order.orderNumber} marquée payée`
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-stone-300 text-white text-xs font-semibold transition"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>Marquer payée</span>
+                        </button>
+                      )}
+
+                      {!isClosed && !isDelivered && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleOrderUpdate(
+                              sub.id,
+                              { fulfillmentStatus: 'DELIVERED' },
+                              `Commande ${sub.order.orderNumber} marquée livrée`
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-amber-700 disabled:bg-stone-300 text-white text-xs font-semibold transition"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Marquer livrée</span>
+                        </button>
+                      )}
+
+                      {!isClosed && isPaid && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRefund(sub.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Rembourser</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setDeleteOrderRestock(!isDelivered && sub.fulfillmentStatus !== 'REFUNDED');
+                          setDeleteOrderTarget(sub);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Supprimer</span>
+                      </button>
+                    </div>
+
+                    <div className="text-sm font-bold text-stone-900">
+                      Total : {formatPrice(sub.subtotalCents + sub.shippingCents, sub.order.currency)}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-end text-sm font-bold text-stone-900">
-                  Total : {formatPrice(sub.subtotalCents + sub.shippingCents, sub.order.currency)}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (
@@ -712,6 +844,49 @@ export default function AdminPanel() {
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold"
               >
                 {deleting ? 'Suppression...' : 'Supprimer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Order Confirm Modal */}
+      {deleteOrderTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <h3 className="text-lg font-bold text-stone-900 mb-1">Supprimer cette commande ?</h3>
+            <p className="text-sm text-stone-500 mb-4">
+              La commande <span className="font-mono font-bold text-stone-800">{deleteOrderTarget.order.orderNumber}</span> sera définitivement supprimée.
+            </p>
+            {deleteOrderTarget.fulfillmentStatus !== 'REFUNDED' && (
+              <label className="flex items-center gap-2 text-left text-xs text-stone-700 bg-stone-50 border border-stone-200 rounded-xl p-3 mb-5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={deleteOrderRestock}
+                  onChange={(e) => setDeleteOrderRestock(e.target.checked)}
+                  className="rounded border-stone-300 text-amber-700 focus:ring-amber-600"
+                />
+                <span>Remettre les articles en stock dans la boutique et README.md</span>
+              </label>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteOrderTarget(null)}
+                className="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-medium"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={handleConfirmDeleteOrder}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold"
+              >
+                {deletingOrder ? 'Suppression...' : 'Supprimer'}
               </button>
             </div>
           </div>
