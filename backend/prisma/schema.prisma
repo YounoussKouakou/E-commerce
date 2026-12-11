@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Pour passer à PostgreSQL en production, remplacer "sqlite" par "postgresql"
+// et définir DATABASE_URL="postgresql://user:pass@host:5432/mara_boutique"
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("SELLER") // BUYER | SELLER | ADMIN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shops  Shop[]
+  orders Order[]
+}
+
+model Shop {
+  id                   String    @id @default(cuid())
+  ownerId              String
+  shopKey              String    @unique // shop_id issu du frontmatter README.md
+  slug                 String    @unique
+  name                 String
+  currency             String    @default("XOF")
+  contactEmail         String
+  descriptionMarkdown  String    @default("")
+  descriptionHtml      String    @default("")
+  shippingFlatCents    Int       @default(0)
+  shippingFreeOverCents Int?
+  shippingCountriesJson String   @default("[]")
+  commissionRate       Float?
+
+  // Configuration source README.md (LOCAL_FILE ou GITHUB)
+  gitProvider          String    @default("LOCAL_FILE") // LOCAL_FILE | GITHUB
+  localReadmePath      String?
+  repoFullName         String?   // owner/repo
+  defaultBranch        String    @default("main")
+  readmePath           String    @default("README.md")
+  lastSyncedSha        String?
+  lastSyncedReadme     String?   // Snapshot du dernier README.md validé (base 3-way merge)
+  syncStatus           String    @default("PENDING") // PENDING | SYNCED | ERROR | CONFLICT
+  lastSyncedAt         DateTime?
+
+  // Paiements & modération
+  stripeAccountId      String?
+  stripeChargesEnabled Boolean   @default(false)
+  status               String    @default("ACTIVE") // ACTIVE | PAUSED | SUSPENDED
+
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products  Product[]
+  subOrders SubOrder[]
+  syncLogs  SyncLog[]
+
+  @@index([repoFullName])
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  shopId              String
+  sku                 String
+  title               String
+  variant             String?
+  category            String   @default("Général")
+  priceCents          Int
+  stockAvailable      Int
+  stockReserved       Int      @default(0)
+  status              String   @default("ACTIVE") // ACTIVE | DRAFT | ARCHIVED
+  imageUrl            String?
+  descriptionMarkdown String   @default("")
+  descriptionHtml     String   @default("")
+  sourceLine          Int?
+  conflictFlag        Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  shop          Shop               @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  reservations  StockReservation[]
+  subOrderItems SubOrderItem[]
+
+  @@unique([shopId, sku])
+  @@index([shopId, status])
+  @@index([category])
+}
+
+model StockReservation {
+  id            String   @id @default(cuid())
+  productId     String
+  cartSessionId String
+  orderId       String?
+  quantity      Int
+  status        String   @default("ACTIVE") // ACTIVE | CONVERTED | RELEASED
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([productId, status, expiresAt])
+  @@index([cartSessionId, status])
+  @@index([orderId])
+}
+
+model Order {
+  id                    String   @id @default(cuid())
+  orderNumber           String   @unique
+  buyerId               String?
+  buyerEmail            String?
+  buyerName             String
+  buyerPhone            String
+  shippingAddressJson   String
+  currency              String
+  subtotalCents         Int
+  discountCents         Int      @default(0)
+  shippingCents         Int
+  totalCents            Int
+  paymentMethod         String   // STRIPE | MOBILE_MONEY | COD
+  stripePaymentIntentId String?  @unique
+  status                String   @default("PENDING") // PENDING | PAID | CANCELLED | REFUNDED
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  buyer        User?              @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+  subOrders    SubOrder[]
+  reservations StockReservation[]
+}
+
+model SubOrder {
+  id                String   @id @default(cuid())
+  orderId           String
+  shopId            String
+  subtotalCents     Int
+  shippingCents     Int
+  platformFeeCents  Int
+  sellerPayoutCents Int
+  stripeTransferId  String?
+  fulfillmentStatus String   @default("PENDING") // PENDING | PAID | PREPARING | SHIPPED | DELIVERED | CANCELLED | REFUNDED
+  trackingNumber    String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  order Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shop  Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items SubOrderItem[]
+
+  @@index([shopId, fulfillmentStatus])
+  @@index([orderId])
+}
+
+model SubOrderItem {
+  id             String  @id @default(cuid())
+  subOrderId     String
+  productId      String
+  skuSnapshot    String
+  titleSnapshot  String
+  variantSnapshot String?
+  unitPriceCents Int
+  quantity       Int
+
+  subOrder SubOrder @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+}
+
+model SyncLog {
+  id              String   @id @default(cuid())
+  shopId          String
+  direction       String   // INBOUND | OUTBOUND
+  commitSha       String?
+  status          String   // SUCCESS | WARNING | FAILED | CONFLICT
+  summary         String
+  diagnosticsJson String   @default("[]")
+  createdAt       DateTime @default(now())
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, createdAt])
+  @@index([commitSha, direction])
+}
+
+model ProcessedEvent {
+  id        String   @id @default(cuid())
+  provider  String   // GITHUB | STRIPE
+  eventId   String
+  createdAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
