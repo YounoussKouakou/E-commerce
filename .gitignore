@@ -1,0 +1,22 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+.next/
+
+# Environment secrets (never commit!)
+.env
+.env.*
+!.env.example
+
+# Local databases & temp data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+backend/prisma/data/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log

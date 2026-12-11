@@ -71,6 +71,8 @@ async function createIsolatedEnv() {
     ...process.env,
     DATABASE_URL: dbUrl,
     ALLOWED_LOCAL_SHOPS_DIR: tmpDir,
+    ALLOW_PUBLIC_REGISTRATION: 'true',
+    ADMIN_OWNER_EMAIL: '',
     AUTH_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     GITHUB_WEBHOOK_SECRET: 'test-github-webhook-secret',
     STRIPE_SECRET_KEY: '',
@@ -416,7 +418,7 @@ test('Security hardening: path traversal confinement, image magic bytes, HTTP he
     assert.equal(badUpload.statusCode, 400);
     assert.equal(badUpload.json().error, 'INVALID_IMAGE_SIGNATURE');
 
-    // 5. Anti-brute-force rate limit on /api/auth/admin-code (max 5 / minute -> 6th returns 429)
+    // 5. Legacy single-code endpoint must be disabled (410) and rate-limited (429 on 6th call)
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
       const r = await env.app.inject({
@@ -426,9 +428,83 @@ test('Security hardening: path traversal confinement, image magic bytes, HTTP he
       });
       statuses.push(r.statusCode);
     }
-    assert.deepEqual(statuses.slice(0, 5), [401, 401, 401, 401, 401]);
+    assert.deepEqual(statuses.slice(0, 5), [410, 410, 410, 410, 410]);
     assert.equal(statuses[5], 429);
+
+    // 6. Server-side logout revokes JWT immediately via tokenVersion increment
+    const meBefore = await env.app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(meBefore.statusCode, 200);
+
+    const logoutRes = await env.app.inject({
+      method: 'POST',
+      url: '/api/auth/logout',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(logoutRes.statusCode, 200);
+
+    const meAfter = await env.app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(meAfter.statusCode, 401);
+    assert.equal(meAfter.json().error, 'SESSION_REVOKED');
   } finally {
     await env.cleanup();
+  }
+});
+
+test('Exclusive owner admin lock: disables public registration and blocks non-owner logins', async () => {
+  const env = await createIsolatedEnv();
+  try {
+    // Rebuild app with strict owner-only configuration
+    await env.app.close();
+    const strictConfig = loadConfig({
+      ...process.env,
+      DATABASE_URL: env.config.DATABASE_URL,
+      ALLOWED_LOCAL_SHOPS_DIR: env.tmpDir,
+      ALLOW_PUBLIC_REGISTRATION: 'false',
+      ADMIN_OWNER_EMAIL: 'owner@mara.example',
+      AUTH_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    });
+    const strictApp = await buildApp({
+      prisma: env.prisma,
+      config: strictConfig,
+      enableReservationSweeper: false,
+    });
+    try {
+      // Public registration must be rejected with 403
+      const regAttempt = await strictApp.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          email: 'intruder@example.com',
+          name: 'Intruder',
+          password: 'IntruderPassword2026!',
+        },
+      });
+      assert.equal(regAttempt.statusCode, 403);
+      assert.equal(regAttempt.json().error, 'REGISTRATION_DISABLED');
+
+      // Non-owner admin login attempt must fail with 401
+      const badLogin = await strictApp.inject({
+        method: 'POST',
+        url: '/api/auth/admin-login',
+        payload: {
+          email: 'intruder@example.com',
+          password: 'IntruderPassword2026!',
+        },
+      });
+      assert.equal(badLogin.statusCode, 401);
+    } finally {
+      await strictApp.close();
+    }
+  } finally {
+    await env.prisma.$disconnect();
+    await fs.rm(env.tmpDir, { recursive: true, force: true });
   }
 });

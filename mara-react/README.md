@@ -1,6 +1,6 @@
-# MARA — Boutique E-Commerce (React + Vite + Tailwind CSS)
+# MARA — Vitrine E-Commerce (React + Vite + Tailwind CSS)
 
-Application e-commerce complète pour la boutique **MARA** (montres connectées, audio sans fil et accessoires), avec catalogue filtrable, recherche instantanée sans accents, panier dynamique, code promo `BIENVENUE5` (-5 %), livraison à 1 500 FCFA (offerte dès 50 000 FCFA), envoi direct des commandes sur WhatsApp (`+225 07 09 23 93 45`) et espace vendeur protégé par code d'accès.
+Interface frontend de la boutique **MARA**, connectée au backend Fastify/Prisma (`../backend`) et synchronisée avec le stock déclaré dans `../shops/mara-store/README.md`.
 
 ## Démarrage rapide
 
@@ -9,17 +9,15 @@ npm install
 npm run dev
 ```
 
-Puis ouvrez l'adresse indiquée dans votre terminal (par défaut `http://localhost:5173`).
+Puis ouvrez http://localhost:5173 (le proxy `/api` pointe automatiquement vers `http://localhost:4000`).
 
-## Accès à l'espace vendeur (Admin)
+## Accès à l'espace administrateur
 
-- Faites **5 clics rapides sur le logo MARA** en haut à gauche (ou ajoutez `#admin` à l'URL).
-- Code d'accès par défaut : **`MARA2026`** (modifiable directement depuis le bouton **Changer le code** dans l'espace vendeur).
+- Faites **5 clics rapides sur le logo MARA** en haut à gauche (ou ouvrez `#admin`).
+- Connectez-vous avec l'email propriétaire autorisé dans `ADMIN_OWNER_EMAIL` (`backend/.env`) et votre mot de passe personnel.
 
-## Compiler pour la mise en ligne (Vercel / Netlify)
+## Build de production
 
 ```bash
 npm run build
 ```
-
-Le dossier `dist/` généré est prêt à être déployé sur Vercel, Netlify ou tout hébergeur statique.

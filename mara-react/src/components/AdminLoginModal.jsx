@@ -4,16 +4,17 @@ import { useStore } from '../context/StoreContext';
 
 export default function AdminLoginModal() {
   const { adminLoginOpen, setAdminLoginOpen, unlockAdmin } = useStore();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!adminLoginOpen) return null;
 
   const handleClose = () => {
     setAdminLoginOpen(false);
-    setCode('');
-    setError(false);
+    setPassword('');
+    setError('');
     if (window.location.hash === '#admin') {
       try {
         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -26,14 +27,14 @@ export default function AdminLoginModal() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError(false);
-    const ok = await unlockAdmin(code);
+    setError('');
+    const res = await unlockAdmin(email.trim(), password);
     setLoading(false);
-    if (ok) {
-      setCode('');
-      setError(false);
+    if (res.ok) {
+      setPassword('');
+      setError('');
     } else {
-      setError(true);
+      setError(res.error || 'Identifiants incorrects.');
     }
   };
 
@@ -54,31 +55,45 @@ export default function AdminLoginModal() {
         <div className="w-12 h-12 rounded-2xl bg-stone-900 text-amber-300 flex items-center justify-center mb-4">
           <Lock className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-stone-900 mb-1">Accès réservé</h2>
+        <h2 className="text-xl font-bold text-stone-900 mb-1">Accès propriétaire exclusif</h2>
         <p className="text-xs text-stone-500 mb-5">
-          Entrez votre code d'accès vendeur pour gérer la boutique MARA.
+          Connectez-vous avec votre email propriétaire et votre mot de passe personnel pour accéder à l’espace admin.
         </p>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">Code d'accès</label>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Email propriétaire
+            </label>
+            <input
+              type="email"
+              required
+              autoFocus
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError('');
+              }}
+              placeholder="votre@email.com"
+              className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-amber-600"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Mot de passe personnel
+            </label>
             <input
               type="password"
               required
-              autoFocus
-              value={code}
+              value={password}
               onChange={(e) => {
-                setCode(e.target.value);
-                setError(false);
+                setPassword(e.target.value);
+                setError('');
               }}
               placeholder="••••••••"
               className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-amber-600"
             />
           </div>
-          {error && (
-            <p className="text-xs text-rose-600 font-medium">
-              Code incorrect. Veuillez réessayer.
-            </p>
-          )}
+          {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
           <button
             type="submit"
             disabled={loading}

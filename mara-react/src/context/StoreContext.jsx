@@ -368,33 +368,43 @@ export function StoreProvider({ children }) {
     showToast('Déconnecté de l’espace vendeur', 'info');
   };
 
-  const unlockAdmin = async (code) => {
+  const unlockAdmin = async (email, password) => {
     try {
-      const res = await api.unlockAdminCode(code);
+      const res = await api.adminLogin({ email, password });
       persistAuth(res.token, res.user);
       setAdminLoginOpen(false);
       setView('admin');
-      showToast('Espace vendeur déverrouillé');
-      return true;
-    } catch {
-      return false;
+      showToast('Espace admin déverrouillé');
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Identifiants incorrects.' };
     }
   };
 
-  const lockAdmin = () => {
+  const lockAdmin = async () => {
+    if (authToken) {
+      try {
+        await api.logout(authToken);
+      } catch {
+        // Proceed with local cleanup even if token already expired
+      }
+    }
     logoutSeller();
   };
 
   const changeAdminCode = async (currentCode, newCode) => {
-    if (newCode.trim().length < 4) {
-      return { ok: false, error: 'Le nouveau code doit contenir au moins 4 caractères.' };
+    if (newCode.trim().length < 8) {
+      return { ok: false, error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' };
     }
     try {
-      await api.changePassword(authToken, currentCode, newCode);
-      showToast("Nouveau code d'accès enregistré");
+      const res = await api.changePassword(authToken, currentCode, newCode);
+      if (res.token && currentUser) {
+        persistAuth(res.token, currentUser);
+      }
+      showToast('Mot de passe mis à jour et anciennes sessions révoquées');
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err.message || 'Le code actuel est incorrect.' };
+      return { ok: false, error: err.message || 'Le mot de passe actuel est incorrect.' };
     }
   };
 

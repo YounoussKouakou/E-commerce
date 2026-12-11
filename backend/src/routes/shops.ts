@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
-import { requireAuth } from '../lib/auth.js';
+import { requireVerifiedUser } from '../lib/auth.js';
 import { hasValidImageMagicBytes, resolveSafeLocalReadmePath } from '../lib/security.js';
 import {
   removeProductFromReadme,
@@ -156,7 +156,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: list authenticated seller's own shops
   app.get('/api/seller/shops', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shops = await prisma.shop.findMany({
@@ -210,7 +210,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: read current raw README.md from connected source (or last synced snapshot)
   app.get<{ Params: { slug: string } }>('/api/shops/:slug/readme', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -344,7 +344,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: connect a README.md source (LOCAL_FILE or GITHUB) and perform initial sync
   app.post('/api/shops', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
     if (user.role !== 'SELLER' && user.role !== 'ADMIN') {
       return reply.code(403).send({ error: 'FORBIDDEN', message: 'Compte vendeur requis.' });
@@ -438,7 +438,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: trigger inbound sync from connected README.md source
   app.post<{ Params: { slug: string } }>('/api/shops/:slug/sync', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -458,7 +458,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: edit README.md via integrated web editor -> validates, commits to source, syncs DB
   app.put<{ Params: { slug: string } }>('/api/shops/:slug/readme', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -496,7 +496,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: sync logs
   app.get<{ Params: { slug: string } }>('/api/shops/:slug/sync-logs', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -517,7 +517,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: list sub-orders for their shop
   app.get<{ Params: { slug: string } }>('/api/shops/:slug/orders', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -562,7 +562,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
   app.patch<{ Params: { slug: string; subOrderId: string } }>(
     '/api/shops/:slug/orders/:subOrderId',
     async (req, reply) => {
-      const user = requireAuth(req, reply, config.AUTH_SECRET);
+      const user = await requireVerifiedUser(req, reply, prisma, config);
       if (!user) return;
 
       const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -594,7 +594,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
   app.post<{ Params: { slug: string; subOrderId: string } }>(
     '/api/shops/:slug/orders/:subOrderId/refund',
     async (req, reply) => {
-      const user = requireAuth(req, reply, config.AUTH_SECRET);
+      const user = await requireVerifiedUser(req, reply, prisma, config);
       if (!user) return;
 
       const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -618,7 +618,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
 
   // Seller: create product -> writes to shop README.md & syncs DB
   app.post<{ Params: { slug: string } }>('/api/shops/:slug/products', async (req, reply) => {
-    const user = requireAuth(req, reply, config.AUTH_SECRET);
+    const user = await requireVerifiedUser(req, reply, prisma, config);
     if (!user) return;
 
     const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -664,7 +664,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
   app.patch<{ Params: { slug: string; productId: string } }>(
     '/api/shops/:slug/products/:productId',
     async (req, reply) => {
-      const user = requireAuth(req, reply, config.AUTH_SECRET);
+      const user = await requireVerifiedUser(req, reply, prisma, config);
       if (!user) return;
 
       const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });
@@ -719,7 +719,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
   app.delete<{ Params: { slug: string; productId: string } }>(
     '/api/shops/:slug/products/:productId',
     async (req, reply) => {
-      const user = requireAuth(req, reply, config.AUTH_SECRET);
+      const user = await requireVerifiedUser(req, reply, prisma, config);
       if (!user) return;
 
       const shop = await prisma.shop.findUnique({ where: { slug: req.params.slug } });

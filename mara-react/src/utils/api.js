@@ -60,8 +60,8 @@ export const api = {
   // Auth
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
-  unlockAdminCode: (code) =>
-    request('/api/auth/admin-code', { method: 'POST', body: { code } }),
+  adminLogin: (payload) => request('/api/auth/admin-login', { method: 'POST', body: payload }),
+  logout: (token) => request('/api/auth/logout', { method: 'POST', token }),
   changePassword: (token, currentCode, newCode) =>
     request('/api/auth/change-password', {
       method: 'POST',

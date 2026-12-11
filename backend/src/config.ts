@@ -9,6 +9,13 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1).default('file:./data/mara.db'),
   AUTH_SECRET: z.string().min(32).default('dev-insecure-change-me-in-production-32bytes'),
   AUTH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(60 * 60 * 24 * 30).default(60 * 60 * 24 * 7),
+  ADMIN_OWNER_EMAIL: z.string().optional().default(''),
+  ADMIN_ALLOWED_IPS: z.string().optional().default(''),
+  ALLOW_PUBLIC_REGISTRATION: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v.toLowerCase() === 'true'),
   ALLOWED_LOCAL_SHOPS_DIR: z.string().optional().default(''),
   RESERVATION_TTL_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
   PLATFORM_COMMISSION_RATE: z.coerce.number().min(0).max(0.5).default(0.05),

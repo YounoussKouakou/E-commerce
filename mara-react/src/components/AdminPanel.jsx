@@ -729,13 +729,15 @@ export default function AdminPanel() {
             >
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-xl font-bold text-stone-900 mb-1">Modifier le code d'accès</h2>
-            <p className="text-xs text-stone-500 mb-4">4 caractères minimum.</p>
+            <h2 className="text-xl font-bold text-stone-900 mb-1">Modifier le mot de passe</h2>
+            <p className="text-xs text-stone-500 mb-4">
+              8 caractères minimum. Toutes les autres sessions seront immédiatement déconnectées.
+            </p>
             <form onSubmit={handleCodeSubmit} className="space-y-3.5">
               <input
                 type="password"
                 required
-                placeholder="Code actuel"
+                placeholder="Mot de passe actuel"
                 value={codeForm.current}
                 onChange={(e) => setCodeForm({ ...codeForm, current: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl"
@@ -743,8 +745,8 @@ export default function AdminPanel() {
               <input
                 type="password"
                 required
-                minLength={4}
-                placeholder="Nouveau code"
+                minLength={8}
+                placeholder="Nouveau mot de passe (8 car. min.)"
                 value={codeForm.next}
                 onChange={(e) => setCodeForm({ ...codeForm, next: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl"
@@ -752,8 +754,8 @@ export default function AdminPanel() {
               <input
                 type="password"
                 required
-                minLength={4}
-                placeholder="Confirmer le nouveau code"
+                minLength={8}
+                placeholder="Confirmer le nouveau mot de passe"
                 value={codeForm.confirm}
                 onChange={(e) => setCodeForm({ ...codeForm, confirm: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl"
