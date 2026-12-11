@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Mara Boutique
 
 Plateforme e-commerce multi-vendeurs où chaque vendeur gère son catalogue et son stock directement dans un fichier `README.md` versionné sur Git.
@@ -22,3 +23,6 @@ Plateforme e-commerce multi-vendeurs où chaque vendeur gère son catalogue et s
 - `stripe-connect-checkout` — Checkout multi-vendeurs, sous-commandes, Stripe Connect, idempotence et remboursements
 - `markdown-security-sanitization` — Sanitisation HTML/Markdown, protection SSRF sur les images et sécurité des webhooks
 - `seller-readme-validator` — Audit, validation ligne par ligne et génération de fichiers `README.md` vendeurs conformes
+=======
+# E-commerce
+>>>>>>> 5b0f05ef655308661093ee59b481fb2f72d2c4bf
