@@ -529,7 +529,10 @@ export default function AdminPanel() {
                             : 'bg-stone-100 text-stone-600'
                         }`}
                       >
-                        {isPaid ? 'Payée' : 'Non payée'} • {sub.order.paymentMethod}
+                        {isPaid ? 'Payée' : 'Non payée'} •{' '}
+                        {sub.order.paymentMethod === 'COD'
+                          ? 'À la livraison'
+                          : sub.order.paymentMethod}
                       </span>
                     </div>
                   </div>

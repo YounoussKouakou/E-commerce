@@ -62,8 +62,8 @@ export default function Hero() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <p className="font-semibold text-sm text-stone-900">Paiement flexible</p>
-            <p className="text-xs text-stone-500">Mobile Money, carte ou à la livraison</p>
+            <p className="font-semibold text-sm text-stone-900">Paiement à la livraison</p>
+            <p className="text-xs text-stone-500">Réglez sereinement à la réception de votre colis</p>
           </div>
         </div>
         <div className="bg-white rounded-2xl p-4 border border-stone-200/80 flex items-center gap-3.5">

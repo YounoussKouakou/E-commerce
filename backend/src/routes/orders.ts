@@ -29,7 +29,7 @@ const checkoutSchema = z.object({
     address: z.string().min(3).max(250),
     country: z.string().length(2).optional(),
   }),
-  paymentMethod: z.enum(['STRIPE', 'MOBILE_MONEY', 'COD']),
+  paymentMethod: z.literal('COD').default('COD'),
   items: z.array(cartItemSchema).min(1).max(50),
 });
 

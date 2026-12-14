@@ -49,6 +49,41 @@ function mapApiProduct(p) {
   };
 }
 
+function editDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 3;
+  const dp = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+function cityMatchesZone(city, zone) {
+  const normCity = normalizeText(city || '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const compactCity = normCity.replace(/\s+/g, '');
+  const normZone = normalizeText(zone || '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const compactZone = normZone.replace(/\s+/g, '');
+  if (!normCity || !normZone) return false;
+  if (normCity.includes(normZone) || compactCity.includes(compactZone)) return true;
+
+  const maxDist = compactZone.length >= 9 ? 2 : compactZone.length >= 6 ? 1 : 0;
+  if (maxDist === 0) return false;
+  if (editDistance(compactCity, compactZone) <= maxDist) return true;
+  return normCity
+    .split(' ')
+    .filter((t) => t.length >= 5)
+    .some((tok) => editDistance(tok, compactZone) <= maxDist);
+}
+
 export function StoreProvider({ children }) {
   const initialPrefs = useMemo(() => loadBuyerPrefs(), []);
   const cartSessionId = useMemo(() => getOrCreateSessionId(), []);
@@ -199,7 +234,6 @@ export function StoreProvider({ children }) {
 
   const estimateShippingForCity = useCallback(
     (city) => {
-      const normCity = normalizeText(city || '').replace(/[^a-z0-9]+/g, ' ').trim();
       const subtotalByShop = new Map();
 
       cart.forEach((item) => {
@@ -220,12 +254,9 @@ export function StoreProvider({ children }) {
           continue;
         }
         let matchedRate = null;
-        if (normCity && Array.isArray(shop.shippingZoneRates)) {
+        if (city && city.trim() && Array.isArray(shop.shippingZoneRates)) {
           for (const rule of shop.shippingZoneRates) {
-            const matched = (rule.zones || []).some((z) => {
-              const normZone = normalizeText(z).replace(/[^a-z0-9]+/g, ' ').trim();
-              return normZone.length > 0 && normCity.includes(normZone);
-            });
+            const matched = (rule.zones || []).some((z) => cityMatchesZone(city, z));
             if (matched && typeof rule.rateCents === 'number') {
               matchedRate = rule.rateCents;
               break;

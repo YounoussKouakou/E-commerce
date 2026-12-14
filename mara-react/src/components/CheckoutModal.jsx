@@ -1,17 +1,12 @@
-import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, MessageCircle, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, Banknote, CheckCircle2, Loader2, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatPrice } from '../utils/format';
 import { buildWhatsAppOrderUrl, DISPLAY_PHONE, TEL_HREF } from '../utils/whatsapp';
 
-const PAYMENT_OPTIONS = [
-  { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-  { value: 'COD', label: 'À la livraison' },
-  { value: 'STRIPE', label: 'Carte (Stripe)' },
-];
-
 export default function CheckoutModal() {
   const {
+    shops,
     checkoutOpen,
     setCheckoutOpen,
     cartTotals,
@@ -24,15 +19,22 @@ export default function CheckoutModal() {
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('MOBILE_MONEY');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedResult, setConfirmedResult] = useState(null);
   const [waUrl, setWaUrl] = useState('');
 
+  // Ensure shop zone rates are always up-to-date when opening checkout
+  useEffect(() => {
+    if (checkoutOpen && shops.some((s) => !Array.isArray(s.shippingZoneRates))) {
+      refreshCatalog();
+    }
+  }, [checkoutOpen, shops, refreshCatalog]);
+
   if (!checkoutOpen) return null;
 
   const dynamicShipping = estimateShippingForCity(city);
+  const isSpecialZone = dynamicShipping > cartTotals.shipping;
   const dynamicTotal = cartTotals.subtotal + dynamicShipping;
 
   const handleClose = () => {
@@ -54,7 +56,7 @@ export default function CheckoutModal() {
         phone: phone.trim(),
         city: city.trim(),
         address: address.trim(),
-        paymentMethod,
+        paymentMethod: 'COD',
       });
 
       const allItems = res.order.subOrders.flatMap((so) =>
@@ -72,7 +74,7 @@ export default function CheckoutModal() {
         phone: phone.trim(),
         address: address.trim(),
         city: city.trim(),
-        paymentMethod,
+        paymentMethod: 'À la livraison',
         currency: res.order.currency,
         items: allItems,
         subtotal: res.order.subtotalCents,
@@ -169,14 +171,41 @@ export default function CheckoutModal() {
                   <input
                     type="text"
                     required
+                    list="mara-communes-list"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Ex: Cocody, Bingerville, Port-Bouët..."
                     className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-amber-600"
                   />
-                  <p className="text-[11px] text-stone-500 mt-1">
-                    1 500 FCFA • <strong>2 000 FCFA</strong> : Bingerville, Port-Bouët, Anyama
-                  </p>
+                  <datalist id="mara-communes-list">
+                    <option value="Cocody" />
+                    <option value="Yopougon" />
+                    <option value="Marcory" />
+                    <option value="Plateau" />
+                    <option value="Treichville" />
+                    <option value="Koumassi" />
+                    <option value="Abobo" />
+                    <option value="Adjamé" />
+                    <option value="Bingerville" />
+                    <option value="Port-Bouët" />
+                    <option value="Anyama" />
+                  </datalist>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {['Bingerville', 'Port-Bouët', 'Anyama'].map((z) => (
+                      <button
+                        key={z}
+                        type="button"
+                        onClick={() => setCity(z)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                          city.trim().toLowerCase() === z.toLowerCase()
+                            ? 'bg-amber-700 text-white border-amber-700'
+                            : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                        }`}
+                      >
+                        {z} (2 000 F)
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div>
@@ -193,25 +222,15 @@ export default function CheckoutModal() {
                 />
               </div>
 
-              <div>
-                <span className="block text-xs font-semibold text-stone-700 mb-2">
-                  Mode de paiement
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {PAYMENT_OPTIONS.map((m) => (
-                    <button
-                      key={m.value}
-                      type="button"
-                      onClick={() => setPaymentMethod(m.value)}
-                      className={`p-2.5 text-center rounded-xl border text-xs font-medium transition ${
-                        paymentMethod === m.value
-                          ? 'border-amber-600 bg-amber-50 text-stone-900'
-                          : 'border-stone-200 text-stone-700'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
+              <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3">
+                <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <Banknote className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-stone-900">Paiement à la livraison</p>
+                  <p className="text-[11px] text-stone-600">
+                    Vous réglez directement à la réception de votre commande.
+                  </p>
                 </div>
               </div>
 
@@ -229,7 +248,7 @@ export default function CheckoutModal() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-stone-600">
                   <span>Livraison{city.trim() ? ` (${city.trim()})` : ''}</span>
-                  <span className="font-medium text-stone-800">
+                  <span className={`font-semibold ${isSpecialZone ? 'text-amber-700' : 'text-stone-800'}`}>
                     {dynamicShipping === 0
                       ? 'Offerte'
                       : formatPrice(dynamicShipping, cartTotals.currency)}
@@ -284,10 +303,16 @@ export default function CheckoutModal() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Paiement :</span>
+                <span>Frais de livraison :</span>
                 <span className="font-medium text-stone-900">
-                  {confirmedResult.order.paymentMethod} ({confirmedResult.order.status})
+                  {confirmedResult.order.shippingCents === 0
+                    ? 'Offerte'
+                    : formatPrice(confirmedResult.order.shippingCents, confirmedResult.order.currency)}
                 </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Paiement :</span>
+                <span className="font-medium text-stone-900">À la livraison</span>
               </div>
               <div className="flex justify-between">
                 <span>Total :</span>

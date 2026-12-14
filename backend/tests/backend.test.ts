@@ -106,11 +106,16 @@ test('Shipping zone rates: Bingerville, Port-Bouët, Anyama/Ayaman = 2000 FCFA, 
   };
 
   assert.equal(computeShopShippingCents(shop, 10000, 'Bingerville'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'bergerville'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'bingervile'), 2000);
   assert.equal(computeShopShippingCents(shop, 10000, 'Port-Bouët, Abidjan'), 2000);
-  assert.equal(computeShopShippingCents(shop, 10000, 'port bouet'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'port boue'), 2000);
   assert.equal(computeShopShippingCents(shop, 10000, 'Anyama'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'aniama'), 2000);
   assert.equal(computeShopShippingCents(shop, 10000, 'ayaman'), 2000);
   assert.equal(computeShopShippingCents(shop, 10000, 'Cocody, Abidjan'), 1500);
+  assert.equal(computeShopShippingCents(shop, 10000, 'Adjamé'), 1500);
+  assert.equal(computeShopShippingCents(shop, 10000, 'Treichville'), 1500);
   assert.equal(computeShopShippingCents(shop, 50000, 'Bingerville'), 0);
 });
 
@@ -228,7 +233,7 @@ test('End-to-end: seller onboarding, concurrent checkout (zero overselling), 3-w
             buyerName: `Client ${idx}`,
             buyerPhone: '+2250700000000',
             shippingAddress: { city: 'Abidjan', address: 'Cocody' },
-            paymentMethod: 'MOBILE_MONEY',
+            paymentMethod: 'COD',
             items: [{ productId: lastItem.id, quantity: 1 }],
           },
         })
@@ -239,6 +244,21 @@ test('End-to-end: seller onboarding, concurrent checkout (zero overselling), 3-w
     const conflicts = attempts.filter((r) => r.statusCode === 409);
     assert.equal(successes.length, 1, 'Exactly one concurrent buyer may win the last item');
     assert.equal(conflicts.length, 4, 'All other 4 buyers must receive 409 INSUFFICIENT_STOCK');
+
+    // Non-COD payment methods must be rejected with 400
+    const badPayRes = await env.app.inject({
+      method: 'POST',
+      url: '/api/checkout',
+      payload: {
+        cartSessionId: 'session-bad-pay',
+        buyerName: 'Test Client',
+        buyerPhone: '+2250700000000',
+        shippingAddress: { city: 'Abidjan', address: 'Cocody' },
+        paymentMethod: 'MOBILE_MONEY',
+        items: [{ productId: regularItem.id, quantity: 1 }],
+      },
+    });
+    assert.equal(badPayRes.statusCode, 400);
 
     // Verify README.md on disk was surgically updated to stock = 0
     const readmeAfterRace = await fs.readFile(env.readmeFile, 'utf8');

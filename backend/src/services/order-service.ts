@@ -233,6 +233,50 @@ function normalizeZoneName(value: string): string {
     .trim();
 }
 
+function normalizeCompactZone(value: string): string {
+  return normalizeZoneName(value).replace(/\s+/g, '');
+}
+
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 3;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+function cityMatchesZone(city: string, zone: string): boolean {
+  const normCity = normalizeZoneName(city);
+  const compactCity = normalizeCompactZone(city);
+  const normZone = normalizeZoneName(zone);
+  const compactZone = normalizeCompactZone(zone);
+  if (!normCity || !normZone) return false;
+
+  if (normCity.includes(normZone) || compactCity.includes(compactZone)) {
+    return true;
+  }
+
+  // Typo-tolerant match on whole city string or individual tokens (e.g., "bergerville" -> "bingerville")
+  const maxDist = compactZone.length >= 9 ? 2 : compactZone.length >= 6 ? 1 : 0;
+  if (maxDist === 0) return false;
+
+  if (editDistance(compactCity, compactZone) <= maxDist) {
+    return true;
+  }
+  const tokens = normCity.split(' ').filter((t) => t.length >= 5);
+  return tokens.some((tok) => editDistance(tok, compactZone) <= maxDist);
+}
+
 export function computeShopShippingCents(
   shop: {
     shippingFlatCents: number;
@@ -246,8 +290,7 @@ export function computeShopShippingCents(
     return 0;
   }
 
-  const normalizedCity = normalizeZoneName(city || '');
-  if (normalizedCity && shop.shippingZoneRatesJson) {
+  if (city && city.trim() && shop.shippingZoneRatesJson) {
     try {
       const rules = JSON.parse(shop.shippingZoneRatesJson) as Array<{
         zones?: string[];
@@ -256,11 +299,9 @@ export function computeShopShippingCents(
       if (Array.isArray(rules)) {
         for (const rule of rules) {
           if (!Array.isArray(rule.zones) || typeof rule.rateCents !== 'number') continue;
-          const matched = rule.zones.some((z) => {
-            const normZone = normalizeZoneName(z);
-            return normZone.length > 0 && normalizedCity.includes(normZone);
-          });
-          if (matched) return rule.rateCents;
+          if (rule.zones.some((z) => cityMatchesZone(city, z))) {
+            return rule.rateCents;
+          }
         }
       }
     } catch {

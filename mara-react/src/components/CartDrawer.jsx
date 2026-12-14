@@ -158,6 +158,11 @@ export default function CartDrawer() {
                     : formatPrice(cartTotals.shipping, cartTotals.currency)}
                 </span>
               </div>
+              {cartTotals.shipping > 0 && (
+                <p className="text-[11px] text-stone-500 text-right">
+                  2 000 FCFA pour Bingerville, Port-Bouët et Anyama
+                </p>
+              )}
               <div className="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-stone-200">
                 <span>Total</span>
                 <span>{formatPrice(cartTotals.total, cartTotals.currency)}</span>
