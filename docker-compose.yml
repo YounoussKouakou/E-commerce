@@ -1,0 +1,27 @@
+services:
+  mara-boutique:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mara-boutique
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      SERVE_FRONTEND_DIST: "true"
+      TRUST_PROXY: "true"
+      DATABASE_URL: "file:./data/mara.db"
+      UPLOADS_DIR: "/app/backend/uploads"
+    volumes:
+      - mara_db_data:/app/backend/prisma/data
+      - mara_uploads:/app/backend/uploads
+      - mara_backups:/app/backend/backups
+      - ./shops:/app/shops
+
+volumes:
+  mara_db_data:
+  mara_uploads:
+  mara_backups:

@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { api } from '../utils/api';
+import { api, resolveAssetUrl } from '../utils/api';
 import { formatPrice } from '../utils/format';
 
 const FULFILLMENT_LABELS = {
@@ -427,8 +427,12 @@ export default function AdminPanel() {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <img
-                          src={prod.imageUrl || '/images/logo-mara.jpg'}
+                          src={resolveAssetUrl(prod.imageUrl)}
                           alt={prod.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/images/logo-mara.jpg';
+                          }}
                           className="w-12 h-9 rounded-lg object-cover bg-stone-100 shrink-0"
                         />
                         <div>

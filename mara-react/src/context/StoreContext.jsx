@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../utils/api';
+import { api, resolveAssetUrl } from '../utils/api';
 import { normalizeText, stripHtml } from '../utils/format';
 
 const CART_STORAGE_KEY = 'mara_boutique_cart_v2';
@@ -41,7 +41,7 @@ function mapApiProduct(p) {
     price: p.priceCents,
     currency: p.shop?.currency || 'XOF',
     stock: p.sellableStock,
-    image: p.imageUrl || '/images/logo-mara.jpg',
+    image: resolveAssetUrl(p.imageUrl),
     description: stripHtml(p.descriptionHtml) || p.variant || `${p.category} — SKU ${p.sku}`,
     descriptionHtml: p.descriptionHtml || '',
     shopId: p.shopId,

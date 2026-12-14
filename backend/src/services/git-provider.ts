@@ -36,12 +36,19 @@ function sha256(content: string): string {
 
 /**
  * Local filesystem provider for direct README.md management (atomic temp-file rename).
+ * Supports both absolute paths and portable workspace-relative paths (e.g. "shops/mara-store/README.md").
  */
 export class LocalFileGitProvider implements GitProvider {
-  constructor(private readonly filePath: string) {}
+  private readonly resolvedPath: string;
+
+  constructor(filePath: string) {
+    this.resolvedPath = path.isAbsolute(filePath)
+      ? filePath
+      : path.resolve(process.cwd(), '..', filePath);
+  }
 
   async readReadme(): Promise<ReadmeFileSnapshot> {
-    const content = await fs.readFile(this.filePath, 'utf8');
+    const content = await fs.readFile(this.resolvedPath, 'utf8');
     return { content, sha: sha256(content) };
   }
 
@@ -50,10 +57,10 @@ export class LocalFileGitProvider implements GitProvider {
     if (input.expectedSha && current.sha !== input.expectedSha) {
       throw new GitConflictError('Le fichier README.md local a été modifié entre-temps.');
     }
-    const dir = path.dirname(this.filePath);
+    const dir = path.dirname(this.resolvedPath);
     const tmpPath = path.join(dir, `.readme-sync-${crypto.randomUUID()}.tmp`);
     await fs.writeFile(tmpPath, input.content, 'utf8');
-    await fs.rename(tmpPath, this.filePath);
+    await fs.rename(tmpPath, this.resolvedPath);
     const nextSha = sha256(input.content);
     return { commitSha: nextSha, blobSha: nextSha };
   }

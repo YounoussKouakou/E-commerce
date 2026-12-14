@@ -9,6 +9,8 @@
     "start": "node dist/server.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
+    "db:init": "tsx src/scripts/init-store.ts",
+    "db:backup": "tsx src/scripts/backup-db.ts",
     "db:studio": "prisma studio",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"

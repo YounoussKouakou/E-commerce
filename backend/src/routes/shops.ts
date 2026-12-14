@@ -82,7 +82,17 @@ const DATA_URL_IMAGE_MAP: Record<string, string> = {
   'image/webp': '.webp',
 };
 
-async function persistUploadedImageIfNeeded(imageDataUrl?: string): Promise<string | undefined> {
+export function getUploadsDir(config: AppConfig): string {
+  if (config.UPLOADS_DIR) {
+    return path.resolve(config.UPLOADS_DIR);
+  }
+  return path.resolve(process.cwd(), 'uploads');
+}
+
+async function persistUploadedImageIfNeeded(
+  config: AppConfig,
+  imageDataUrl?: string
+): Promise<string | undefined> {
   if (!imageDataUrl) return undefined;
   const match = imageDataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) {
@@ -102,10 +112,10 @@ async function persistUploadedImageIfNeeded(imageDataUrl?: string): Promise<stri
     );
   }
   const filename = `upload-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
-  const targetDir = path.resolve(process.cwd(), '..', 'mara-react', 'public', 'images');
+  const targetDir = getUploadsDir(config);
   await fs.mkdir(targetDir, { recursive: true });
   await fs.writeFile(path.join(targetDir, filename), buf);
-  return `/images/${filename}`;
+  return `/uploads/${filename}`;
 }
 
 function getAllowedLocalRoots(config: AppConfig): string[] {
@@ -699,7 +709,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
     }
 
     const body = upsertProductSchema.parse(req.body);
-    const savedImagePath = await persistUploadedImageIfNeeded(body.imageDataUrl);
+    const savedImagePath = await persistUploadedImageIfNeeded(config, body.imageDataUrl);
 
     const provider = buildGitProviderForShop(shop, config);
     const current = await provider.readReadme();
@@ -752,7 +762,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
       }
 
       const body = upsertProductSchema.parse(req.body);
-      const savedImagePath = await persistUploadedImageIfNeeded(body.imageDataUrl);
+      const savedImagePath = await persistUploadedImageIfNeeded(config, body.imageDataUrl);
 
       const provider = buildGitProviderForShop(shop, config);
       const current = await provider.readReadme();

@@ -17,6 +17,17 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v.toLowerCase() === 'true'),
   ALLOWED_LOCAL_SHOPS_DIR: z.string().optional().default(''),
+  UPLOADS_DIR: z.string().optional().default(''),
+  SERVE_FRONTEND_DIST: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v.toLowerCase() === 'true'),
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .default('true')
+    .transform((v) => v.toLowerCase() !== 'false'),
   RESERVATION_TTL_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
   PLATFORM_COMMISSION_RATE: z.coerce.number().min(0).max(0.5).default(0.05),
   MAX_README_BYTES: z.coerce.number().int().min(1024).default(524_288),

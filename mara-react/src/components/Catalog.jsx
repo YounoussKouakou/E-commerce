@@ -46,10 +46,10 @@ export default function Catalog() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-            Catalogue synchronisé
+            Nos Articles
           </h2>
           <p className="text-sm text-stone-500 mt-1">
-            Stock temps réel piloté depuis le fichier <code className="font-mono text-xs bg-stone-100 px-1.5 py-0.5 rounded">README.md</code> des vendeurs
+            Sélection de pièces disponibles en stock — expédition rapide 24–48h
           </p>
         </div>
 

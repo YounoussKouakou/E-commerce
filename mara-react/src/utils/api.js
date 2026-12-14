@@ -1,5 +1,13 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
+export function resolveAssetUrl(url) {
+  if (!url) return '/images/logo-mara.jpg';
+  if (url.startsWith('/uploads/') && API_BASE) {
+    return `${API_BASE}${url}`;
+  }
+  return url;
+}
+
 export class ApiError extends Error {
   constructor(status, payload) {
     super(payload?.message || `Erreur HTTP ${status}`);

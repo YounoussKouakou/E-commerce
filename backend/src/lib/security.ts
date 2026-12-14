@@ -118,8 +118,8 @@ export function validateSellerImageRef(raw: string): { ok: true; normalized: str
     return { ok: false, reason: 'Caractère nul interdit dans le chemin image' };
   }
 
-  // Relative repository path
-  if (trimmed.startsWith('./') || trimmed.startsWith('/images/')) {
+  // Relative repository or backend-served image path
+  if (trimmed.startsWith('./') || trimmed.startsWith('/images/') || trimmed.startsWith('/uploads/')) {
     const segments = trimmed.split('/');
     if (segments.some((s) => s === '..')) {
       return { ok: false, reason: 'Traversée de répertoire (..) interdite dans le chemin image' };

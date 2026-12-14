@@ -87,7 +87,7 @@ export default function Header() {
                 MARA
               </span>
               <span className="hidden sm:block text-[11px] text-stone-500 uppercase tracking-widest">
-                Stock via README.md
+                Boutique en ligne
               </span>
             </div>
           </button>

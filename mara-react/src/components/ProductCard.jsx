@@ -17,6 +17,11 @@ export default function ProductCard({ product }) {
         <img
           src={product.image}
           alt={product.name}
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = '/images/logo-mara.jpg';
+          }}
           className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
         />
         {product.shop?.name && (

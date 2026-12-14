@@ -40,6 +40,10 @@ export default function ProductModal() {
             <img
               src={activeProduct.image}
               alt={activeProduct.name}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/images/logo-mara.jpg';
+              }}
               className="w-full h-full object-cover"
             />
           </div>

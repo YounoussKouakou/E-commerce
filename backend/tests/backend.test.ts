@@ -72,6 +72,7 @@ async function createIsolatedEnv() {
     ...process.env,
     DATABASE_URL: dbUrl,
     ALLOWED_LOCAL_SHOPS_DIR: tmpDir,
+    UPLOADS_DIR: path.join(tmpDir, 'uploads'),
     ALLOW_PUBLIC_REGISTRATION: 'true',
     ADMIN_OWNER_EMAIL: '',
     AUTH_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -496,6 +497,36 @@ test('Security hardening: path traversal confinement, image magic bytes, HTTP he
     });
     assert.equal(badUpload.statusCode, 400);
     assert.equal(badUpload.json().error, 'INVALID_IMAGE_SIGNATURE');
+
+    // 4b. Valid PNG upload succeeds, stores in /uploads/, and is served back safely by GET /uploads/:filename
+    const validPngBytes = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    ]);
+    const validPngDataUrl = `data:image/png;base64,${validPngBytes.toString('base64')}`;
+    const goodUpload = await env.app.inject({
+      method: 'POST',
+      url: '/api/shops/mara-test-atelier/products',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        title: 'Produit Avec Photo PNG',
+        category: 'Tech',
+        price: 2500,
+        stock: 3,
+        imageDataUrl: validPngDataUrl,
+      },
+    });
+    assert.equal(goodUpload.statusCode, 201);
+    const uploadedUrl: string = goodUpload.json().product.imageUrl;
+    assert.ok(uploadedUrl.startsWith('/uploads/'));
+
+    const servedImg = await env.app.inject({ method: 'GET', url: uploadedUrl });
+    assert.equal(servedImg.statusCode, 200);
+    assert.equal(servedImg.headers['content-type'], 'image/png');
+    assert.equal(servedImg.headers['x-content-type-options'], 'nosniff');
+
+    const badUploadPath = await env.app.inject({ method: 'GET', url: '/uploads/..%2F.env' });
+    assert.ok(badUploadPath.statusCode === 400 || badUploadPath.statusCode === 404);
 
     // 5. Legacy single-code endpoint must be disabled (410) and rate-limited (429 on 6th call)
     const statuses: number[] = [];

@@ -120,7 +120,7 @@ export default function CheckoutModal() {
           <>
             <h2 className="text-xl font-bold text-stone-900 mb-1">Finaliser la commande</h2>
             <p className="text-xs text-stone-500 mb-5">
-              Stock vérifié et décrémenté de façon atomique sur le serveur et dans le README.md vendeur.
+              Renseignez vos coordonnées de livraison. Vous réglez uniquement à la réception.
             </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -320,11 +320,6 @@ export default function CheckoutModal() {
                   {formatPrice(confirmedResult.order.totalCents, confirmedResult.order.currency)}
                 </span>
               </div>
-              {confirmedResult.syncResults?.length > 0 && (
-                <div className="pt-1.5 border-t border-stone-200 text-emerald-700 font-medium">
-                  Stock README.md mis à jour ({confirmedResult.syncResults.filter((s) => s.status === 'SYNCED').length}/{confirmedResult.syncResults.length} boutique(s))
-                </div>
-              )}
             </div>
 
             {waUrl && (
