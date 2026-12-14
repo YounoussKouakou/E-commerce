@@ -26,6 +26,15 @@ const frontmatterSchema = z.object({
   shipping: z.object({
     flat_rate: z.number().min(0),
     free_over: z.number().positive().nullable().optional(),
+    zone_rates: z
+      .array(
+        z.object({
+          zones: z.array(z.string().min(2).max(60)).min(1).max(30),
+          rate: z.number().min(0),
+        })
+      )
+      .max(20)
+      .optional(),
     countries: z.array(z.string().regex(/^[A-Z]{2}$/, 'Code pays ISO 3166-1 alpha-2 attendu')).min(1).max(60),
   }),
 });

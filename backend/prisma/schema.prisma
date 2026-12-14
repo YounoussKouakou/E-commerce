@@ -33,9 +33,10 @@ model Shop {
   contactEmail         String
   descriptionMarkdown  String    @default("")
   descriptionHtml      String    @default("")
-  shippingFlatCents    Int       @default(0)
+  shippingFlatCents     Int       @default(0)
   shippingFreeOverCents Int?
-  shippingCountriesJson String   @default("[]")
+  shippingZoneRatesJson String    @default("[]")
+  shippingCountriesJson String    @default("[]")
   commissionRate       Float?
 
   // Configuration source README.md (LOCAL_FILE ou GITHUB)

@@ -134,6 +134,10 @@ export async function syncInboundReadme(
     const flatCents = amountToMinorUnits(fm.shipping.flat_rate, fm.currency);
     const freeOverCents =
       fm.shipping.free_over != null ? amountToMinorUnits(fm.shipping.free_over, fm.currency) : null;
+    const zoneRatesCents = (fm.shipping.zone_rates ?? []).map((zr) => ({
+      zones: zr.zones,
+      rateCents: amountToMinorUnits(zr.rate, fm.currency),
+    }));
 
     let hasConflict = false;
     const conflictDiagnostics: ValidationDiagnostic[] = [...parsed.diagnostics];
@@ -232,6 +236,7 @@ export async function syncInboundReadme(
           descriptionHtml: parsed.descriptionHtml,
           shippingFlatCents: flatCents,
           shippingFreeOverCents: freeOverCents,
+          shippingZoneRatesJson: JSON.stringify(zoneRatesCents),
           shippingCountriesJson: JSON.stringify(fm.shipping.countries),
           lastSyncedSha: opts.commitSha ?? shop.lastSyncedSha,
           lastSyncedReadme: markdown,

@@ -52,7 +52,9 @@ export default function Hero() {
           </div>
           <div>
             <p className="font-semibold text-sm text-stone-900">Livraison express 24-48h</p>
-            <p className="text-xs text-stone-500">1 500 FCFA • Gratuite dès 50 000 FCFA</p>
+            <p className="text-xs text-stone-500">
+              1 500 FCFA • 2 000 FCFA (Bingerville, Port-Bouët, Anyama) • Gratuite dès 50 000 FCFA
+            </p>
           </div>
         </div>
         <div className="bg-white rounded-2xl p-4 border border-stone-200/80 flex items-center gap-3.5">

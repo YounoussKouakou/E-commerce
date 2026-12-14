@@ -10,6 +10,7 @@ import { loadConfig } from '../src/config.js';
 import { createPrismaClient } from '../src/lib/prisma.js';
 import { parseSellerReadme } from '../src/markdown/parser.js';
 import { applySurgicalStockUpdates } from '../src/markdown/serializer.js';
+import { computeShopShippingCents } from '../src/services/order-service.js';
 import { buildOutboundCommitMessage, syncOutboundStockToReadme } from '../src/services/sync-service.js';
 
 const SAMPLE_README = `---
@@ -94,6 +95,24 @@ async function createIsolatedEnv() {
     },
   };
 }
+
+test('Shipping zone rates: Bingerville, Port-Bouët, Anyama/Ayaman = 2000 FCFA, others = 1500 FCFA, free >= 50000', () => {
+  const shop = {
+    shippingFlatCents: 1500,
+    shippingFreeOverCents: 50000,
+    shippingZoneRatesJson: JSON.stringify([
+      { zones: ['Bingerville', 'Port-Bouët', 'Port Bouet', 'Anyama', 'Ayaman'], rateCents: 2000 },
+    ]),
+  };
+
+  assert.equal(computeShopShippingCents(shop, 10000, 'Bingerville'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'Port-Bouët, Abidjan'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'port bouet'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'Anyama'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'ayaman'), 2000);
+  assert.equal(computeShopShippingCents(shop, 10000, 'Cocody, Abidjan'), 1500);
+  assert.equal(computeShopShippingCents(shop, 50000, 'Bingerville'), 0);
+});
 
 test('Markdown AST parser: sanitizes XSS, blocks SSRF/traversal images, and reports exact error codes', async () => {
   const malicious = `---

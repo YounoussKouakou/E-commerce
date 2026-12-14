@@ -197,6 +197,48 @@ export function StoreProvider({ children }) {
 
   const shopById = useMemo(() => new Map(shops.map((s) => [s.id, s])), [shops]);
 
+  const estimateShippingForCity = useCallback(
+    (city) => {
+      const normCity = normalizeText(city || '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const subtotalByShop = new Map();
+
+      cart.forEach((item) => {
+        const prod = products.find((p) => p.id === item.productId);
+        if (prod) {
+          subtotalByShop.set(
+            prod.shopId,
+            (subtotalByShop.get(prod.shopId) || 0) + prod.price * item.qty
+          );
+        }
+      });
+
+      let shipping = 0;
+      for (const [shopId, shopSub] of subtotalByShop.entries()) {
+        const shop = shopById.get(shopId);
+        if (!shop) continue;
+        if (shop.shippingFreeOverCents != null && shopSub >= shop.shippingFreeOverCents) {
+          continue;
+        }
+        let matchedRate = null;
+        if (normCity && Array.isArray(shop.shippingZoneRates)) {
+          for (const rule of shop.shippingZoneRates) {
+            const matched = (rule.zones || []).some((z) => {
+              const normZone = normalizeText(z).replace(/[^a-z0-9]+/g, ' ').trim();
+              return normZone.length > 0 && normCity.includes(normZone);
+            });
+            if (matched && typeof rule.rateCents === 'number') {
+              matchedRate = rule.rateCents;
+              break;
+            }
+          }
+        }
+        shipping += matchedRate !== null ? matchedRate : shop.shippingFlatCents || 0;
+      }
+      return shipping;
+    },
+    [cart, products, shopById]
+  );
+
   const cartTotals = useMemo(() => {
     let subtotal = 0;
     let itemCount = 0;
@@ -434,6 +476,7 @@ export function StoreProvider({ children }) {
         categories,
         cart,
         cartTotals,
+        estimateShippingForCity,
         favorites,
         view,
         setView,

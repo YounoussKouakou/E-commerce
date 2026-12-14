@@ -11,7 +11,14 @@ const PAYMENT_OPTIONS = [
 ];
 
 export default function CheckoutModal() {
-  const { checkoutOpen, setCheckoutOpen, cartTotals, placeOrder, refreshCatalog } = useStore();
+  const {
+    checkoutOpen,
+    setCheckoutOpen,
+    cartTotals,
+    estimateShippingForCity,
+    placeOrder,
+    refreshCatalog,
+  } = useStore();
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -24,6 +31,9 @@ export default function CheckoutModal() {
   const [waUrl, setWaUrl] = useState('');
 
   if (!checkoutOpen) return null;
+
+  const dynamicShipping = estimateShippingForCity(city);
+  const dynamicTotal = cartTotals.subtotal + dynamicShipping;
 
   const handleClose = () => {
     setCheckoutOpen(false);
@@ -161,9 +171,12 @@ export default function CheckoutModal() {
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="Ex: Cocody, Abidjan"
+                    placeholder="Ex: Cocody, Bingerville, Port-Bouët..."
                     className="w-full px-3.5 py-2.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-amber-600"
                   />
+                  <p className="text-[11px] text-stone-500 mt-1">
+                    1 500 FCFA • <strong>2 000 FCFA</strong> : Bingerville, Port-Bouët, Anyama
+                  </p>
                 </div>
               </div>
               <div>
@@ -209,16 +222,25 @@ export default function CheckoutModal() {
                 </div>
               )}
 
-              <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-stone-500">Montant total à régler</p>
-                  <p className="text-lg font-bold text-stone-900">
-                    {formatPrice(cartTotals.total, cartTotals.currency)}
-                  </p>
+              <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-stone-600">
+                  <span>Sous-total ({cartTotals.itemCount} article{cartTotals.itemCount > 1 ? 's' : ''})</span>
+                  <span>{formatPrice(cartTotals.subtotal, cartTotals.currency)}</span>
                 </div>
-                <span className="text-xs font-medium text-stone-600">
-                  {cartTotals.itemCount} article{cartTotals.itemCount > 1 ? 's' : ''}
-                </span>
+                <div className="flex items-center justify-between text-xs text-stone-600">
+                  <span>Livraison{city.trim() ? ` (${city.trim()})` : ''}</span>
+                  <span className="font-medium text-stone-800">
+                    {dynamicShipping === 0
+                      ? 'Offerte'
+                      : formatPrice(dynamicShipping, cartTotals.currency)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-stone-200">
+                  <span className="text-xs font-semibold text-stone-700">Montant total à régler</span>
+                  <span className="text-lg font-bold text-stone-900">
+                    {formatPrice(dynamicTotal, cartTotals.currency)}
+                  </span>
+                </div>
               </div>
 
               <button

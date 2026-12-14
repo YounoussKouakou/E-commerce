@@ -149,6 +149,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
         descriptionHtml: true,
         shippingFlatCents: true,
         shippingFreeOverCents: true,
+        shippingZoneRatesJson: true,
         shippingCountriesJson: true,
         syncStatus: true,
         lastSyncedAt: true,
@@ -159,6 +160,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
     return reply.send({
       shops: shops.map((s) => ({
         ...s,
+        shippingZoneRates: JSON.parse(s.shippingZoneRatesJson || '[]'),
         shippingCountries: JSON.parse(s.shippingCountriesJson),
         activeProductCount: s._count.products,
       })),
@@ -267,6 +269,7 @@ export function registerShopRoutes(app: FastifyInstance, prisma: PrismaClient, c
         descriptionHtml: shop.descriptionHtml,
         shippingFlatCents: shop.shippingFlatCents,
         shippingFreeOverCents: shop.shippingFreeOverCents,
+        shippingZoneRates: JSON.parse(shop.shippingZoneRatesJson || '[]'),
         shippingCountries: JSON.parse(shop.shippingCountriesJson),
         lastSyncedAt: shop.lastSyncedAt,
       },

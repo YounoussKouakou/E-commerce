@@ -8,6 +8,14 @@ contact: contact@mara-boutique.example
 shipping:
   flat_rate: 1500
   free_over: 50000
+  zone_rates:
+    - zones:
+        - Bingerville
+        - Port-Bouët
+        - Port Bouet
+        - Anyama
+        - Ayaman
+      rate: 2000
   countries:
     - CI
     - SN
@@ -20,7 +28,7 @@ shipping:
 # MARA — Boutique Tech & Accessoires
 
 Montres connectées, audio sans fil et accessoires sélectionnés pour allier style, qualité et prix accessibles au quotidien.
-Livraison express 24–48h à 1 500 FCFA, offerte dès 50 000 FCFA d'achat.
+Livraison express 24–48h à 1 500 FCFA (2 000 FCFA pour Bingerville, Port-Bouët et Anyama), offerte dès 50 000 FCFA d'achat.
 
 ## Catalogue
 
@@ -39,7 +47,7 @@ Livraison express 24–48h à 1 500 FCFA, offerte dès 50 000 FCFA d'achat.
 | MONTRE-SLIM-01 | Montre Connectée Slim Rectangulaire Noire | Noir (Bracelet lisse) | 5000 | 1 | actif | /images/montre-slim.jpg |
 | MONTRE-PAEAROFERO-01 | Montre Connectée Paearofero (Cadran Rond) | Noir (Cadran rond) | 10000 | 1 | actif | /images/montre-paearofero.jpg |
 | MONTRE-SPORT-01 | Montre Connectée Sport Noire (Bracelet Perforé) | Noir (Bracelet perforé) | 5000 | 3 | actif | /images/montre-sport.jpg |
-| ECOUTEURS-OWSPRO-01 | Écouteurs Sans Fil OWS PRO (Open-Ear) | Blanc | 3000 | 5 | actif | /images/ecouteurs-owspro.jpg |
+| ECOUTEURS-OWSPRO-01 | Écouteurs Sans Fil OWS PRO (Open-Ear) | Blanc | 3000 | 4 | actif | /images/ecouteurs-owspro.jpg |
 | MONTRE-I10PROMAX-01 | Montre Connectée LAXASFIT i10 Pro Max (2,19") | Noir (Bracelet silicone) | 5000 | 1 | actif | /images/montre-i10promax.jpg |
 | MONTRE-M70MAX-01 | Coffret Montre Connectée JSYES M70 MAX (7 Bracelets) | Coffret complet (7 bracelets) | 6000 | 35 | actif | /images/montre-m70max.jpg |
 

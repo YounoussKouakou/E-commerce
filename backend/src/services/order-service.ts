@@ -224,6 +224,53 @@ export interface CheckoutInput {
   idempotencyKey?: string;
 }
 
+function normalizeZoneName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function computeShopShippingCents(
+  shop: {
+    shippingFlatCents: number;
+    shippingFreeOverCents: number | null;
+    shippingZoneRatesJson?: string | null;
+  },
+  subtotalCents: number,
+  city?: string | null
+): number {
+  if (shop.shippingFreeOverCents != null && subtotalCents >= shop.shippingFreeOverCents) {
+    return 0;
+  }
+
+  const normalizedCity = normalizeZoneName(city || '');
+  if (normalizedCity && shop.shippingZoneRatesJson) {
+    try {
+      const rules = JSON.parse(shop.shippingZoneRatesJson) as Array<{
+        zones?: string[];
+        rateCents?: number;
+      }>;
+      if (Array.isArray(rules)) {
+        for (const rule of rules) {
+          if (!Array.isArray(rule.zones) || typeof rule.rateCents !== 'number') continue;
+          const matched = rule.zones.some((z) => {
+            const normZone = normalizeZoneName(z);
+            return normZone.length > 0 && normalizedCity.includes(normZone);
+          });
+          if (matched) return rule.rateCents;
+        }
+      }
+    } catch {
+      // Fallback to flat rate if malformed JSON
+    }
+  }
+
+  return shop.shippingFlatCents;
+}
+
 function generateOrderNumber(): string {
   const year = new Date().getUTCFullYear();
   const suffix = crypto.randomBytes(6).toString('hex').toUpperCase();
@@ -360,10 +407,11 @@ export async function createCheckoutOrder(
           (sum, l) => sum + l.product.priceCents * l.quantity,
           0
         );
-        const shippingCents =
-          shop.shippingFreeOverCents != null && subtotalCents >= shop.shippingFreeOverCents
-            ? 0
-            : shop.shippingFlatCents;
+        const shippingCents = computeShopShippingCents(
+          shop,
+          subtotalCents,
+          input.shippingAddress.city
+        );
         const rate = shop.commissionRate ?? config.PLATFORM_COMMISSION_RATE;
         const platformFeeCents = Math.round(subtotalCents * rate);
         const sellerPayoutCents = subtotalCents + shippingCents - platformFeeCents;

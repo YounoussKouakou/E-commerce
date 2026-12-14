@@ -24,6 +24,11 @@ export interface ValidationDiagnostic {
   suggestion?: string;
 }
 
+export interface ShippingZoneRate {
+  zones: string[];
+  rate: number;
+}
+
 export interface ShopFrontmatter {
   schema_version: 1;
   shop_id: string;
@@ -34,6 +39,7 @@ export interface ShopFrontmatter {
   shipping: {
     flat_rate: number;
     free_over?: number | null;
+    zone_rates?: ShippingZoneRate[];
     countries: string[];
   };
 }
